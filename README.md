@@ -4,6 +4,15 @@ Solana escrow program for the Brainblox Card Hunt. Card NFTs sit in the contract
 
 **Status: deployed on Solana mainnet at [`543WhWFNKY1GQunwPjfXa6g6VrZCPb1WzSbczoACVJ5E`](https://explorer.solana.com/address/543WhWFNKY1GQunwPjfXa6g6VrZCPb1WzSbczoACVJ5E), verified build from commit `cabdf87`. The Card Hunt is not open yet. Not audited, and still upgradeable.**
 
+## Mainnet addresses
+
+| What | Address |
+|------|---------|
+| Program | [`543WhWFNKY1GQunwPjfXa6g6VrZCPb1WzSbczoACVJ5E`](https://explorer.solana.com/address/543WhWFNKY1GQunwPjfXa6g6VrZCPb1WzSbczoACVJ5E) |
+| Upgrade authority | `Fd9ddvyFNMsT9VeLtwLUaaqt3L1wiP5WM92Rash8ndYd` |
+
+Verification status: [verify.osec.io](https://verify.osec.io/status/543WhWFNKY1GQunwPjfXa6g6VrZCPb1WzSbczoACVJ5E). The on-chain program has hash `50849443f267c8dd2480b3b27fb4ede30eb1a5cb6573ef3cd31b8d156c880fce`, built from commit `cabdf87`.
+
 ## How a claim works
 
 1. The admin creates a hunt and deposits the cards to the hunt's program address (a token account for SPL cards, an ordinary transfer for Metaplex Core cards).
