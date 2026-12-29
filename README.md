@@ -6,7 +6,7 @@ Solana escrow program for the Brainblox Card Hunt. Card NFTs sit in the contract
 
 ## How a claim works
 
-1. The admin creates a hunt and deposits the cards into token accounts owned by the hunt's program address.
+1. The admin creates a hunt and deposits the cards to the hunt's program address (a token account for SPL cards, an ordinary transfer for Metaplex Core cards).
 2. A player finds a card in the game and pastes a wallet address. No wallet connect, no signature from the player.
 3. The hunt server confirms the find and sends the `claim` transaction, paying the fee.
 4. The program checks that the address is a wallet (not a pool or program address) and holds at least the minimum of the gate token, then moves the card to it. Otherwise the transaction fails and the card stays in the contract.
@@ -19,6 +19,8 @@ Solana escrow program for the Brainblox Card Hunt. Card NFTs sit in the contract
 | 1 | change the minimum holding | admin |
 | 2 | claim a card to a wallet | claim authority (the hunt server) |
 | 3 | withdraw an unclaimed card, after the end time only | admin |
+| 4 | claim a Metaplex Core card to a wallet | claim authority |
+| 5 | withdraw an unclaimed Core card, after the end time only | admin |
 
 ## What you have to trust
 
@@ -30,7 +32,12 @@ Solana escrow program for the Brainblox Card Hunt. Card NFTs sit in the contract
 
 ## Supported cards
 
-Plain SPL Token or Token-2022 NFTs (supply 1, 0 decimals). Compressed NFTs, programmable NFTs, Metaplex Core assets and Token-2022 mints with transfer hooks are **not** supported.
+- Plain SPL Token or Token-2022 NFTs (supply 1, 0 decimals).
+- Metaplex Core assets, with or without a collection.
+
+Compressed NFTs, programmable NFTs and Token-2022 mints with transfer hooks are **not** supported.
+
+A Core collection or asset can carry rules that restrict or override transfers (royalty allow and deny lists, freeze or transfer delegates). The program cannot bypass them: a rule that blocks the hunt's address would block both claim and withdraw. Check the plugins of a card and its collection before depositing it. The local test covers a collection with royalties and no rule set, not any particular live collection.
 
 ## Build and test
 
@@ -41,6 +48,8 @@ cd program && cargo-build-sbf && cd ..
 npm install
 npm test
 ```
+
+To include the Metaplex Core checks, set `MPL_CORE_SO` to a copy of the Core program binary, from the [mpl-core releases](https://github.com/metaplex-foundation/mpl-core/releases) or `solana program dump CoREENxT6tW1HoK8ypY1SxRMZTcVPm7R94rH4PZNhX7d mpl_core.so`.
 
 The test starts a local validator and uses throwaway keys and test tokens.
 

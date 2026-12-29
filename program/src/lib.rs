@@ -20,6 +20,7 @@ const TOKEN: Pubkey = pubkey!("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA");
 const TOKEN_2022: Pubkey = pubkey!("TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb");
 const ATA_PROGRAM: Pubkey = pubkey!("ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL");
 
+const CORE: Pubkey = pubkey!("CoREENxT6tW1HoK8ypY1SxRMZTcVPm7R94rH4PZNhX7d");
 const SEED: &[u8] = b"hunt";
 /// admin 32 | claim_authority 32 | gate_mint 32 | min_hold 8 | ends_at 8 | bump 1
 const CONFIG_LEN: usize = 113;
@@ -50,6 +51,8 @@ pub fn process(program_id: &Pubkey, accounts: &[AccountInfo], data: &[u8]) -> Pr
         1 => set_min_hold(program_id, accounts, rest),
         2 => claim(program_id, accounts),
         3 => withdraw(program_id, accounts),
+        4 => claim_core(program_id, accounts),
+        5 => withdraw_core(program_id, accounts),
         _ => Err(ProgramError::InvalidInstructionData),
     }
 }
@@ -219,16 +222,8 @@ fn release<'a>(
     )
 }
 
-/// accounts: claim authority (signer, writable, pays), config, winner wallet, nft mint, vault token account,
-/// winner nft account, token program, ATA program, system program, then 1+ gate token accounts of the winner
-fn claim(program_id: &Pubkey, accounts: &[AccountInfo]) -> ProgramResult {
-    if accounts.len() < 10 {
-        return Err(ProgramError::NotEnoughAccountKeys);
-    }
-    let (fixed, gates) = accounts.split_at(9);
-    let [authority, config, winner, mint, vault, winner_account, token_program, ata_program, system_info] = fixed else {
-        return Err(ProgramError::NotEnoughAccountKeys);
-    };
+/// The claim is signed by the hunt server, and the winner is a wallet holding enough of the gate token.
+fn check_claim(program_id: &Pubkey, authority: &AccountInfo, config: &AccountInfo, winner: &AccountInfo, gates: &[AccountInfo]) -> Result<Config, ProgramError> {
     let c = load(program_id, config)?;
     if !authority.is_signer || authority.key != &c.claim_authority {
         return Err(Error::NotClaimAuthority.into());
@@ -252,6 +247,32 @@ fn claim(program_id: &Pubkey, accounts: &[AccountInfo]) -> ProgramResult {
     if held < c.min_hold {
         return Err(Error::HoldTooLow.into());
     }
+    Ok(c)
+}
+
+/// The admin may take a card back only after the hunt has ended.
+fn check_withdraw(program_id: &Pubkey, admin: &AccountInfo, config: &AccountInfo) -> Result<Config, ProgramError> {
+    let c = load(program_id, config)?;
+    if !admin.is_signer || admin.key != &c.admin {
+        return Err(Error::NotAdmin.into());
+    }
+    if Clock::get()?.unix_timestamp < c.ends_at {
+        return Err(Error::HuntStillRunning.into());
+    }
+    Ok(c)
+}
+
+/// accounts: claim authority (signer, writable, pays), config, winner wallet, nft mint, vault token account,
+/// winner nft account, token program, ATA program, system program, then 1+ gate token accounts of the winner
+fn claim(program_id: &Pubkey, accounts: &[AccountInfo]) -> ProgramResult {
+    if accounts.len() < 10 {
+        return Err(ProgramError::NotEnoughAccountKeys);
+    }
+    let (fixed, gates) = accounts.split_at(9);
+    let [authority, config, winner, mint, vault, winner_account, token_program, ata_program, system_info] = fixed else {
+        return Err(ProgramError::NotEnoughAccountKeys);
+    };
+    let c = check_claim(program_id, authority, config, winner, gates)?;
     release(&c, config, authority, mint, vault, winner, winner_account, token_program, ata_program, system_info)?;
     msg!("card {} claimed by {}", mint.key, winner.key);
     Ok(())
@@ -264,12 +285,75 @@ fn withdraw(program_id: &Pubkey, accounts: &[AccountInfo]) -> ProgramResult {
     let [admin, config, mint, vault, admin_account, token_program, ata_program, system_info] = accounts else {
         return Err(ProgramError::NotEnoughAccountKeys);
     };
-    let c = load(program_id, config)?;
-    if !admin.is_signer || admin.key != &c.admin {
-        return Err(Error::NotAdmin.into());
-    }
-    if Clock::get()?.unix_timestamp < c.ends_at {
-        return Err(Error::HuntStillRunning.into());
-    }
+    let c = check_withdraw(program_id, admin, config)?;
     release(&c, config, admin, mint, vault, admin, admin_account, token_program, ata_program, system_info)
+}
+
+/// Moves a Metaplex Core asset owned by the config address to `to`. Core itself enforces the asset's and
+/// collection's plugins, and rejects a wrong collection account.
+#[allow(clippy::too_many_arguments)]
+fn release_core<'a>(
+    c: &Config,
+    config: &AccountInfo<'a>,
+    payer: &AccountInfo<'a>,
+    asset: &AccountInfo<'a>,
+    collection: &AccountInfo<'a>,
+    to: &AccountInfo<'a>,
+    core_program: &AccountInfo<'a>,
+    system_info: &AccountInfo<'a>,
+) -> ProgramResult {
+    if core_program.key != &CORE || asset.owner != &CORE || system_info.key != &system_program::ID {
+        return Err(ProgramError::IncorrectProgramId);
+    }
+    {
+        let d = asset.try_borrow_data()?;
+        // key byte 1 = AssetV1, then the owner
+        if d.first() != Some(&1) || bytes32(&d, 1)? != *config.key {
+            return Err(Error::BadTokenAccount.into());
+        }
+    }
+    // Core uses its own program id to mean "no account" for the optional collection and log wrapper.
+    let collection_meta = AccountMeta::new_readonly(*collection.key, false);
+    invoke_signed(
+        &Instruction {
+            program_id: CORE,
+            accounts: vec![
+                AccountMeta::new(*asset.key, false),
+                collection_meta,
+                AccountMeta::new(*payer.key, true),
+                AccountMeta::new_readonly(*config.key, true),
+                AccountMeta::new_readonly(*to.key, false),
+                AccountMeta::new_readonly(system_program::ID, false),
+                AccountMeta::new_readonly(CORE, false),
+            ],
+            data: vec![14, 0], // TransferV1, no compression proof
+        },
+        &[asset.clone(), collection.clone(), payer.clone(), config.clone(), to.clone(), system_info.clone(), core_program.clone()],
+        &[&[SEED, c.admin.as_ref(), &[c.bump]]],
+    )
+}
+
+/// accounts: claim authority (signer, writable, pays), config, winner wallet, asset, collection (or the Core
+/// program id), Core program, system program, then 1+ gate token accounts of the winner
+fn claim_core(program_id: &Pubkey, accounts: &[AccountInfo]) -> ProgramResult {
+    if accounts.len() < 8 {
+        return Err(ProgramError::NotEnoughAccountKeys);
+    }
+    let (fixed, gates) = accounts.split_at(7);
+    let [authority, config, winner, asset, collection, core_program, system_info] = fixed else {
+        return Err(ProgramError::NotEnoughAccountKeys);
+    };
+    let c = check_claim(program_id, authority, config, winner, gates)?;
+    release_core(&c, config, authority, asset, collection, winner, core_program, system_info)?;
+    msg!("card {} claimed by {}", asset.key, winner.key);
+    Ok(())
+}
+
+/// accounts: admin (signer, writable), config, asset, collection (or the Core program id), Core program, system program
+fn withdraw_core(program_id: &Pubkey, accounts: &[AccountInfo]) -> ProgramResult {
+    let [admin, config, asset, collection, core_program, system_info] = accounts else {
+        return Err(ProgramError::NotEnoughAccountKeys);
+    };
+    let c = check_withdraw(program_id, admin, config)?;
+    release_core(&c, config, admin, asset, collection, admin, core_program, system_info)
 }
