@@ -5,3 +5,4 @@
 - First version of the escrow program: create a hunt, change the minimum holding, claim, withdraw after the end.
 - Local validator test with 14 checks. Not audited, not deployed.
 - Added Metaplex Core cards: claim and withdraw, with or without a collection. The test now has 22 checks, 8 of them for Core cards.
+- Added the hunt server and admin tool for Metaplex Core cards.

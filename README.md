@@ -39,6 +39,22 @@ Compressed NFTs, programmable NFTs and Token-2022 mints with transfer hooks are 
 
 A Core collection or asset can carry rules that restrict or override transfers (royalty allow and deny lists, freeze or transfer delegates). The program cannot bypass them: a rule that blocks the hunt's address would block both claim and withdraw. Check the plugins of a card and its collection before depositing it. The local test covers a collection with royalties and no rule set, not any particular live collection.
 
+## Hunt server
+
+`server/` holds the server that keeps card positions private, checks claims and sends the card, and `admin.mjs`, the admin tool. Keys and positions are stored in `~/brainblox-hunt` (or `HUNT_DIR`), not in the repository. It uses mpl-core cards only.
+
+```
+node server/admin.mjs keys                      # program, admin and server keys
+node server/admin.mjs cost <program.so>         # rent for the deploy, and balances
+node server/admin.mjs create <min BBLX> <hours>
+node server/admin.mjs deposit <card address>    # the card must be in the admin wallet first
+GAME_DIR=/path/to/game node server/server.mjs
+```
+
+One admin key has one hunt, and its end time cannot be changed. For another hunt, use a new admin key. Restart the server after depositing cards.
+
+A player's position comes from their browser. The server limits how fast it can move and only shows a card up close, but a script can still find cards.
+
 ## Build and test
 
 Needs the Solana CLI tools and `cargo-build-sbf`.
@@ -55,4 +71,4 @@ The test starts a local validator and uses throwaway keys and test tokens.
 
 ## Not in this repository
 
-The hunt server, card positions and any private keys.
+The game files, card positions and any private keys.
