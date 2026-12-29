@@ -55,6 +55,19 @@ One admin key has one hunt, and its end time cannot be changed. For another hunt
 
 A player's position comes from their browser. The server limits how fast it can move and only shows a card up close, but a script can still find cards.
 
+## Lean model
+
+`lean/Hunt.lean` is a model of the on-chain rules, written by hand from `program/src/lib.rs`, with proofs checked by Lean 4.33.0 (no `sorry`):
+
+- a card only leaves the escrow through a claim signed by the hunt server to a wallet holding the minimum, or an admin withdraw after the end
+- a claim moves exactly that card, and a claimed card cannot be claimed again
+- the admin cannot withdraw before the end
+- the admin, hunt server, gate token and end time never change; only the admin can change the minimum
+
+Check it with `cd lean && lean Hunt.lean`.
+
+The proofs cover the model, not the compiled program, the token programs or Metaplex Core. They do not cover `init`, or delegates on a card or its collection that can move it without this program. The model, like the program, does not stop claims after the end time, and the admin can lower the minimum at any time.
+
 ## Build and test
 
 Needs the Solana CLI tools and `cargo-build-sbf`.

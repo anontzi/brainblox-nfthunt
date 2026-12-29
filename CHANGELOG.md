@@ -6,3 +6,4 @@
 - Local validator test with 14 checks. Not audited, not deployed.
 - Added Metaplex Core cards: claim and withdraw, with or without a collection. The test now has 22 checks, 8 of them for Core cards.
 - Added the hunt server and admin tool for Metaplex Core cards.
+- Added a Lean model of the escrow rules with proofs (`lean/Hunt.lean`).
