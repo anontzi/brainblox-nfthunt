@@ -11,4 +11,5 @@
 - Deployed on Solana mainnet as a verified build of commit `cabdf87`, with explorer metadata.
 - Hunt server: no distance, direction or warmer/colder hints, no cards or claims while flying, and card pictures taken from the NFT metadata.
 - Hunt server: slower map sweeping by scripts. Cards are sent from 25 blocks instead of 70, walking has its own speed limit, there is a 5 second wait after flying and at most 2 players per connection.
-- Added the hunt client (`game/hunt.js`). It is not part of the public game yet.
+- Added the hunt client (`game/hunt.js`).
+- The hunt client now matches the one in the game repository. The hunt is not open yet.

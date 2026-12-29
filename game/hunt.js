@@ -7,18 +7,12 @@ const post = async (path, body = {}) => {
   return j
 }
 const clock = ms => { const s = Math.max(0, Math.floor(ms / 1000)); return `${Math.floor(s / 86400)}d ${String(Math.floor(s / 3600) % 24).padStart(2, '0')}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}` }
-const CSS = `#gate{position:fixed;inset:0;z-index:100000;display:flex;align-items:center;justify-content:center;background:#f4f1ff;font-family:'Jersey 10',Pixel,monospace;color:#1E1650;padding:16px;overflow:auto}
-#gate .w{max-width:760px;width:100%;text-align:center}#gate h2{font-size:48px;margin:0 0 18px;font-weight:400}
-#gate p{font-size:22px;margin:22px 0 0;line-height:1.5}#gate code{font-size:16px;background:#fff;border:2px solid #d9ceff;padding:3px 8px;word-break:break-all}
-#wal{position:fixed;inset:0;z-index:100001;display:flex;align-items:center;justify-content:center;background:rgba(30,22,80,.55);font:400 22px 'Jersey 10',Pixel,monospace;color:#1E1650;padding:16px}
+const CSS = `#wal{position:fixed;inset:0;z-index:100001;display:flex;align-items:center;justify-content:center;background:rgba(30,22,80,.55);font:400 22px 'Jersey 10',Pixel,monospace;color:#1E1650;padding:16px}
 #wal form{background:#fff;border:3px solid #1E1650;border-radius:18px;box-shadow:6px 6px 0 #1E1650;padding:22px;width:min(560px,100%);text-align:center}
 #wal b{display:block;font-size:34px;font-weight:400}#wal input{width:100%;box-sizing:border-box;margin:14px 0 6px;padding:10px;font:16px monospace;border:3px solid #1E1650;border-radius:10px}
 #wal i{display:block;font-style:normal;color:#b3261e;min-height:24px}#wal button{font:inherit;font-size:26px;border:3px solid #1E1650;border-radius:12px;padding:6px 22px;margin:4px;background:#ffd84a;color:#1E1650;cursor:pointer}#wal button[type=button]{background:#fff}
-#gate .m{display:flex;gap:18px;flex-wrap:wrap;justify-content:center}
-#gate button{flex:1 1 300px;text-align:left;font:inherit;color:inherit;background:#fff;border:3px solid #1E1650;border-radius:18px;padding:22px;cursor:pointer;box-shadow:6px 6px 0 #1E1650}
-#gate button.h{background:#fff6cc}#gate b{display:block;font-size:36px;font-weight:400}#gate span{display:block;font-size:22px;margin-top:8px;line-height:1.15}
-#hunt{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:20;background:#fff;border:3px solid #1E1650;border-radius:14px;padding:8px 18px;text-align:center;font:400 22px 'Jersey 10',Pixel,monospace;color:#1E1650;box-shadow:4px 4px 0 #1E1650;pointer-events:none;white-space:nowrap}
-#hunt small{display:block;font-size:17px;opacity:.7}
+#hunthud{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:20;background:#fff;border:3px solid #1E1650;border-radius:14px;padding:8px 18px;text-align:center;font:400 22px 'Jersey 10',Pixel,monospace;color:#1E1650;box-shadow:4px 4px 0 #1E1650;pointer-events:none;white-space:nowrap}
+#hunthud small{display:block;font-size:17px;opacity:.7}
 #claim{position:fixed;left:50%;bottom:22%;transform:translateX(-50%);z-index:21;display:none;font:400 32px 'Jersey 10',Pixel,monospace;background:#ffd84a;color:#1E1650;border:3px solid #1E1650;border-radius:16px;padding:10px 28px;box-shadow:5px 5px 0 #1E1650;cursor:pointer}`
 
 // No wallet connect: the player pastes an address and the hunt's relayer would send the card there.
@@ -54,16 +48,6 @@ function showClaimed(to, signature) {
   w.querySelector('button').focus()
 }
 
-export function gateway() {
-  document.head.append(Object.assign(document.createElement('style'), { textContent: CSS }))
-  const g = document.body.appendChild(Object.assign(document.createElement('div'), { id: 'gate' }))
-  g.innerHTML = `<div class="w"><h2>How do you want to play?</h2><div class="m">
-    <button class="h" data-m="hunt"><b>Card hunt</b><span>Online. Find a hidden card in the world.<br>Claiming needs $BBLX. Just paste your wallet address, no wallet connect.<br>Chat: Q404, our own 3.8 MB model. It gives no hints: find the card with your own eyes.</span></button>
-    <button data-m="play"><b>Play offline</b><span>Pick an AI, walk inside it and chat. No cards.</span></button></div>
-    <p>Want the full AI? Run it on your computer:<br><code>curl -fsSL https://brainblox.world/play.sh | bash</code></p></div>`
-  return new Promise(r => g.querySelectorAll('button').forEach(b => b.onclick = () => { g.remove(); r(b.dataset.m) }))
-}
-
 function cardTexture() {
   const c = Object.assign(document.createElement('canvas'), { width: 128, height: 192 }), g = c.getContext('2d')
   g.fillStyle = '#1E1650'; g.fillRect(0, 0, 128, 192); g.fillStyle = '#ffd84a'; g.fillRect(8, 8, 112, 176)
@@ -83,11 +67,12 @@ function showPicture(card, id) {
 }
 
 export function startHunt({ scene, cam, heightAt, isFlying }) {
+  document.head.append(Object.assign(document.createElement('style'), { textContent: CSS }))
   const map = cardTexture(), geo = new THREE.BoxGeometry(1.2, 1.8, .12)
   const mat = new THREE.MeshBasicMaterial({ map }), glow = new THREE.MeshBasicMaterial({ color: 0xffd84a, transparent: true, opacity: .28, depthWrite: false })
   const beamGeo = new THREE.CylinderGeometry(.35, .35, 60, 8, 1, true)
   const shown = new Map()
-  const hud = document.body.appendChild(Object.assign(document.createElement('div'), { id: 'hunt' }))
+  const hud = document.body.appendChild(Object.assign(document.createElement('div'), { id: 'hunthud' }))
   const btn = document.body.appendChild(Object.assign(document.createElement('button'), { id: 'claim', textContent: 'Claim card (G)' }))
   let id = null, info = null, near = null, last = 0, sending = false, asking = false, problem = 'Joining the hunt…'
   const join = () => post('session').then(j => { id = j.id; info = j; problem = '' }).catch(e => { problem = e.message === 'The hunt server did not answer.' ? 'The Card Hunt is not open yet.' : e.message })

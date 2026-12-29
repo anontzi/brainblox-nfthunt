@@ -57,12 +57,12 @@ node server/admin.mjs keys                      # program, admin and server keys
 node server/admin.mjs cost <program.so>         # rent for the deploy, and balances
 node server/admin.mjs create <min BBLX> <hours>
 node server/admin.mjs deposit <card address>    # the card must be in the admin wallet first
-GAME_DIR=/path/to/game node server/server.mjs
+GAME_DIR=/path/to/brainblox node server/server.mjs
 ```
 
 One admin key has one hunt, and its end time cannot be changed. For another hunt, use a new admin key. Restart the server after depositing cards.
 
-`game/hunt.js` is the client that draws the hunt. Copy it into `GAME_DIR`; the game loads it when the server runs the hunt.
+`game/hunt.js` is the client that draws the hunt, the same file as `hunt.js` in [anontzi/brainblox](https://github.com/anontzi/brainblox). Point `GAME_DIR` at a clone of that repository.
 
 The hunt gives no distance or direction: a player has to see a card, and its light and claim button appear only right next to it. Flying players see no cards and cannot claim. The server reads each card's picture from its NFT metadata and serves it to the game.
 
