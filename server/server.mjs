@@ -41,32 +41,32 @@ const dist = (p, c) => Math.hypot(c.x - p.x, c.z - p.z)
 const nearest = p => open().reduce((best, c) => (!best || dist(p, c) < dist(p, best) ? c : best), null)
 const state = () => ({ left: open().length, total: cards.length, endsAt: hunt.endsAt * 1000 })
 
-function move(s, x, z) {
+function move(s, x, z, flying) {
   const now = Date.now(), reach = SPEED * Math.min(5, (now - s.at) / 1000) + s.spare, d = Math.hypot(x - s.x, z - s.z)
   const part = d > reach ? reach / d : 1
   s.x += (x - s.x) * part; s.z += (z - s.z) * part; s.at = now
   s.spare = Math.min(SLACK, reach - Math.min(d, reach))
+  // no searching from the air: a flying player gets no cards, no heat and no claim
+  s.flying = flying
+  if (flying) return { ...state(), heat: 'Land to search for cards', cards: [], near: null }
   const c = nearest(s), d2 = c ? dist(s, c) : Infinity
   return {
     ...state(),
-    heat: !c ? 'All cards claimed' : d2 < REACH ? 'Right here!' : d2 < 40 ? 'Burning hot' : d2 < 150 ? 'Warm' : d2 < 500 ? 'Cold' : 'Freezing',
+    heat: !c ? 'All cards claimed' : d2 < REACH ? 'Right here!' : 'No hints. Look for the card.',
     cards: open().filter(k => dist(s, k) < SEE).map(k => ({ id: cards.indexOf(k), x: k.x, z: k.z })),
     near: c && d2 < REACH ? cards.indexOf(c) : null,
   }
 }
 
-function hint(s, fx, fz) {
-  const c = nearest(s)
-  if (!c) return 'All cards are claimed.'
-  const d = dist(s, c)
-  if (d < REACH) return 'A card is right here. Press G to claim it.'
-  const x = c.x - s.x, z = c.z - s.z, a = Math.atan2(fx * z - fz * x, fx * x + fz * z) * 180 / Math.PI
-  const way = Math.abs(a) < 45 ? 'ahead of you' : Math.abs(a) > 135 ? 'behind you' : a > 0 ? 'on your right' : 'on your left'
-  return `The nearest card is about ${(Math.round(d / 25) * 25 || 25).toLocaleString('en-US')} blocks away, ${way}.`
+// The hunt gives no distance, no direction and no warmer or colder: players have to see the card.
+function hint(s) {
+  if (!nearest(s)) return 'All cards are claimed.'
+  return 'No hints in this hunt. Walk around and look. A light and a claim button show up when you are right next to a card.'
 }
 
 class Refused extends Error {}
 async function claim(s, wallet) {
+  if (s.flying) throw new Refused('Land first. You cannot claim while flying.')
   const card = cards[nearest(s) ? cards.indexOf(nearest(s)) : -1]
   if (!card || dist(s, card) >= REACH) throw new Refused('There is no card here.')
   if (Date.now() >= hunt.endsAt * 1000) throw new Refused('This hunt has ended.')
@@ -95,6 +95,35 @@ async function claim(s, wallet) {
   } finally { busy.delete(card.asset) }
 }
 
+// The picture of each card comes from its NFT metadata. The server fetches it and hands it to the game,
+// so the browser can draw it without asking another site.
+const pictures = new Map()
+const link = u => String(u).replace(/^ipfs:\/\/(ipfs\/)?/, 'https://ipfs.io/ipfs/')
+async function download(url, max) {
+  if (!url.startsWith('https://')) throw new Error('not an https link: ' + url)
+  const r = await fetch(url, { signal: AbortSignal.timeout(20_000) })
+  if (!r.ok) throw new Error(`${r.status} from ${url}`)
+  const body = Buffer.from(await r.arrayBuffer())
+  if (body.length > max) throw new Error('too large: ' + url)
+  return { body, type: String(r.headers.get('content-type')) }
+}
+function picture(card) {
+  if (!pictures.has(card.asset)) {
+    pictures.set(card.asset, (async () => {
+      const { uri } = await readAsset(conn, new PublicKey(card.asset))
+      const meta = JSON.parse((await download(link(uri), 1e6)).body)
+      const file = await download(link(meta.image), 15e6)
+      const b = file.body
+      const type = b[0] === 0x89 ? 'image/png' : b[0] === 0xff ? 'image/jpeg' : b.toString('latin1', 8, 12) === 'WEBP' ? 'image/webp' : null
+      if (!type) throw new Error('not a PNG, JPEG or WebP: ' + meta.image)
+      console.log('picture ready for', card.asset)
+      return { body: b, type }
+    })().catch(e => { pictures.delete(card.asset); console.error('no picture for', card.asset + ':', e.message); return null }))
+  }
+  return pictures.get(card.asset)
+}
+open().forEach(picture)
+
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.css': 'text/css', '.bin': 'application/octet-stream', '.mp3': 'audio/mpeg', '.glb': 'model/gltf-binary', '.webp': 'image/webp', '.jpg': 'image/jpeg' }
 
 http.createServer(async (req, res) => {
@@ -119,14 +148,20 @@ http.createServer(async (req, res) => {
       if (url.pathname === '/api/move') {
         if (limited('m' + body.id, 12, 1000)) return json(429, { error: 'slow down' })
         if (![body.x, body.z].every(Number.isFinite)) return json(400, { error: 'bad position' })
-        return json(200, move(s, body.x, body.z))
+        return json(200, move(s, body.x, body.z, body.flying === true))
       }
-      if (url.pathname === '/api/hint') return json(200, { text: hint(s, Number(body.fx) || 0, Number(body.fz) || -1) })
+      if (url.pathname === '/api/hint') return json(200, { text: hint(s) })
       if (url.pathname === '/api/claim') {
         if (limited('c' + ip, 6, 60_000)) return json(429, { error: 'Too many tries. Wait a minute.' })
         return json(200, await claim(s, String(body.wallet)))
       }
       return json(404, { error: 'unknown' })
+    }
+    const art = /^\/art\/(\d{1,4})$/.exec(url.pathname)
+    if (art) {
+      const p = cards[art[1]] && await picture(cards[art[1]])
+      if (!p) return res.writeHead(404).end()
+      return res.writeHead(200, { 'content-type': p.type }).end(p.body)
     }
     const path = join(GAME, normalize(decodeURIComponent(url.pathname === '/' ? '/play.html' : url.pathname)))
     if (!path.startsWith(GAME + '/') || path.includes('/.') || !TYPES[extname(path)] || !statSync(path).isFile()) return res.writeHead(404).end()

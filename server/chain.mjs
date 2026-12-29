@@ -11,7 +11,7 @@ const meta = (pubkey, isWritable = false, isSigner = false) => ({ pubkey, isWrit
 const u64 = n => { const b = Buffer.alloc(8); b.writeBigUInt64LE(BigInt(n)); return b }
 export const send = (conn, ix, signers) => sendAndConfirmTransaction(conn, new Transaction().add(ix), signers)
 
-/** Owner and collection of a Metaplex Core asset. */
+/** Owner, collection, name and metadata link of a Metaplex Core asset. */
 export async function readAsset(conn, asset) {
   const info = await conn.getAccountInfo(asset)
   if (!info) return null
@@ -19,7 +19,11 @@ export async function readAsset(conn, asset) {
   // key 1 | owner 32 | update authority: 1 byte kind, then 32 bytes (kind 2 = collection)
   const owner = new PublicKey(info.data.subarray(1, 33))
   const collection = info.data[33] === 2 ? new PublicKey(info.data.subarray(34, 66)) : null
-  return { owner, collection }
+  // then the name and the metadata link, each as a 4 byte length and the text
+  let at = info.data[33] === 0 ? 34 : 66
+  const text = () => { const n = info.data.readUInt32LE(at); at += 4 + n; return info.data.toString('utf8', at - n, at) }
+  const name = text(), uri = text()
+  return { owner, collection, name, uri }
 }
 
 export async function readHunt(conn, program, address) {

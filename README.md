@@ -62,7 +62,11 @@ GAME_DIR=/path/to/game node server/server.mjs
 
 One admin key has one hunt, and its end time cannot be changed. For another hunt, use a new admin key. Restart the server after depositing cards.
 
-A player's position comes from their browser. The server limits how fast it can move and only shows a card up close, but a script can still find cards.
+`game/hunt.js` is the client that draws the hunt. Copy it into `GAME_DIR`; the game loads it when the server runs the hunt.
+
+The hunt gives no distance or direction: a player has to see a card, and its light and claim button appear only right next to it. Flying players see no cards and cannot claim. The server reads each card's picture from its NFT metadata and serves it to the game.
+
+A player's position and flying state come from their browser. The server limits how fast it can move and only shows a card up close, but a script can fake both and still find cards.
 
 ## Lean model
 
@@ -94,4 +98,4 @@ The test starts a local validator and uses throwaway keys and test tokens.
 
 ## Not in this repository
 
-The game files, card positions and any private keys.
+The game itself (only the hunt client is in `game/`), card positions and any private keys.
