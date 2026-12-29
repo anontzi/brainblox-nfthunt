@@ -8,3 +8,4 @@
 - Added the hunt server and admin tool for Metaplex Core cards.
 - Added a Lean model of the escrow rules with proofs (`lean/Hunt.lean`).
 - Claims are now refused once the end time is reached. The test has 24 checks, 9 of them for Core cards.
+- Deployed on Solana mainnet as a verified build of commit `cabdf87`, with explorer metadata.

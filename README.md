@@ -2,7 +2,7 @@
 
 Solana escrow program for the Brainblox Card Hunt. Card NFTs sit in the contract and go to winners holding $BBLX.
 
-**Status: work in progress. Not audited. Not deployed. Do not put valuable cards in it yet.**
+**Status: deployed on Solana mainnet at [`543WhWFNKY1GQunwPjfXa6g6VrZCPb1WzSbczoACVJ5E`](https://explorer.solana.com/address/543WhWFNKY1GQunwPjfXa6g6VrZCPb1WzSbczoACVJ5E), verified build from commit `cabdf87`. The Card Hunt is not open yet. Not audited, and still upgradeable.**
 
 ## How a claim works
 
