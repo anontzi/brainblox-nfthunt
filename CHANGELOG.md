@@ -1,5 +1,9 @@
 # Changelog
 
+## 30 December 2026
+
+- The hunt server can run behind a hosting proxy (`HOST`, `PUBLIC_HOST`, `IP_HEADER`), so the two-games limit counts each player's own address.
+
 ## 29 December 2026
 
 - A letter is now sent to the game from 5 blocks away instead of 25.

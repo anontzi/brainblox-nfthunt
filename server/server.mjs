@@ -10,10 +10,14 @@ import { PublicKey } from '@solana/web3.js'
 import { connect, loadKey, huntAddress, readHunt, readAsset, holding, send, claimCoreIx } from './chain.mjs'
 import { SPAWN, randomSpot } from './world.mjs'
 import { letterStore, DAILY } from './letters.mjs'
+import { clientIp, allowedHost } from './net.mjs'
 
 const DIR = process.env.HUNT_DIR || join(homedir(), 'brainblox-hunt')
 const GAME = resolve(process.env.GAME_DIR || 'game')
 const PORT = Number(process.env.PORT || 8406)
+// Hosting: HOST=0.0.0.0 to accept the proxy's connections, PUBLIC_HOST=the hunt's domain, IP_HEADER=the header
+// in which the proxy passes the player's address.
+const HOST = process.env.HOST || '127.0.0.1', PUBLIC_HOST = process.env.PUBLIC_HOST || '', IP_HEADER = process.env.IP_HEADER || ''
 const conn = connect(process.env.RPC || 'https://api.mainnet-beta.solana.com')
 const program = loadKey(join(DIR, 'program.json')).publicKey
 const admin = loadKey(join(DIR, 'admin.json')).publicKey   // only the public key is used here
@@ -177,9 +181,9 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/ja
 http.createServer(async (req, res) => {
   const json = (code, body) => res.writeHead(code, { 'content-type': 'application/json' }).end(JSON.stringify(body))
   try {
-    // only answer requests addressed to this computer
-    if (![`localhost:${PORT}`, `127.0.0.1:${PORT}`].includes(req.headers.host)) return res.writeHead(403).end()
-    const url = new URL(req.url, 'http://x'), ip = req.socket.remoteAddress
+    // only answer requests addressed to this computer, or to the hunt's own domain
+    if (!allowedHost(req.headers.host, PORT, PUBLIC_HOST)) return res.writeHead(403).end()
+    const url = new URL(req.url, 'http://x'), ip = clientIp(req, IP_HEADER)
     if (url.pathname.startsWith('/api/')) {
       if (req.method !== 'POST' || !String(req.headers['content-type']).startsWith('application/json')) return json(405, { error: 'POST JSON only' })
       let raw = ''
@@ -229,4 +233,4 @@ http.createServer(async (req, res) => {
     console.error(e)
     json(500, { error: 'The server could not do that. Try again.' })
   }
-}).listen(PORT, '127.0.0.1', () => console.log(`hunt ${address.toBase58()}: ${open().length} of ${cards.length} cards to win, ${pieces.filter(q => !q.by).length} letters on the map\nopen http://localhost:${PORT}/play.html`))
+}).listen(PORT, HOST, () => console.log(`hunt ${address.toBase58()}: ${open().length} of ${cards.length} cards to win, ${pieces.filter(q => !q.by).length} letters on the map\nopen http://localhost:${PORT}/play.html`))
