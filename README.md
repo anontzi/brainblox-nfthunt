@@ -66,7 +66,7 @@ One admin key has one hunt, and its end time cannot be changed. For another hunt
 
 The hunt gives no distance or direction: a player has to see a card, and its light and claim button appear only right next to it. Flying players see no cards and cannot claim. The server reads each card's picture from its NFT metadata and serves it to the game.
 
-A player's position and flying state come from their browser. The server limits how fast it can move and only shows a card up close, but a script can fake both and still find cards.
+A player's position and flying state come from their browser, so a script can fake them and search the map. The server only slows that down: a card is sent from 25 blocks away, walking is limited to 9 blocks a second, a player who was flying sees cards only after 5 seconds on the ground, and one connection gets 2 players at a time. Someone using many connections can still sweep the map faster.
 
 ## Lean model
 

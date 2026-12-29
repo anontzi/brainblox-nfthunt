@@ -90,7 +90,7 @@ export function startHunt({ scene, cam, heightAt, isFlying }) {
   const hud = document.body.appendChild(Object.assign(document.createElement('div'), { id: 'hunt' }))
   const btn = document.body.appendChild(Object.assign(document.createElement('button'), { id: 'claim', textContent: 'Claim card (G)' }))
   let id = null, info = null, near = null, last = 0, sending = false, asking = false, problem = 'Joining the hunt…'
-  const join = () => post('session').then(j => { id = j.id; info = j; problem = '' }).catch(e => { problem = e.message })
+  const join = () => post('session').then(j => { id = j.id; info = j; problem = '' }).catch(e => { problem = e.message === 'The hunt server did not answer.' ? 'The Card Hunt is not open yet.' : e.message })
   join()
 
   function update(s) {

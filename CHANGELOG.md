@@ -10,4 +10,5 @@
 - Claims are now refused once the end time is reached. The test has 24 checks, 9 of them for Core cards.
 - Deployed on Solana mainnet as a verified build of commit `cabdf87`, with explorer metadata.
 - Hunt server: no distance, direction or warmer/colder hints, no cards or claims while flying, and card pictures taken from the NFT metadata.
+- Hunt server: slower map sweeping by scripts. Cards are sent from 25 blocks instead of 70, walking has its own speed limit, there is a 5 second wait after flying and at most 2 players per connection.
 - Added the hunt client (`game/hunt.js`). It is not part of the public game yet.

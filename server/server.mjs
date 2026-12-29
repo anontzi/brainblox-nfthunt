@@ -27,9 +27,10 @@ const hunt = await readHunt(conn, program, address)
 if (!hunt) throw new Error('no hunt at ' + address.toBase58() + ': run admin.mjs create first')
 if (!hunt.claimAuthority.equals(server.publicKey)) throw new Error('server.json is not the claim authority of this hunt')
 
-// A player's position is only what the browser says. The server limits how fast it can move (flying is the
-// fastest way in the game) and shows a card only when the player is close. A script can still play; this slows it.
-const SPEED = 30, SLACK = 40, SEE = 70, REACH = 5
+// A player's position and flying state are only what the browser says, so a script can search the map. These limits
+// make that slow: cards are sent only from close by, walking has a walking speed limit, a player who was flying has to
+// stay on the ground for a few seconds before seeing cards, and one connection gets only a few players at a time.
+const FLY = 30, WALK = 9, SLACK = 15, SEE = 25, REACH = 2, LAND_MS = 5000, PER_IP = 2, IDLE_MS = 30_000
 const sessions = new Map(), hits = new Map(), busy = new Set()
 function limited(key, max, ms) {
   const now = Date.now(), list = (hits.get(key) || []).filter(t => now - t < ms)
@@ -42,13 +43,14 @@ const nearest = p => open().reduce((best, c) => (!best || dist(p, c) < dist(p, b
 const state = () => ({ left: open().length, total: cards.length, endsAt: hunt.endsAt * 1000 })
 
 function move(s, x, z, flying) {
-  const now = Date.now(), reach = SPEED * Math.min(5, (now - s.at) / 1000) + s.spare, d = Math.hypot(x - s.x, z - s.z)
+  const now = Date.now(), reach = (flying ? FLY : WALK) * Math.min(5, (now - s.at) / 1000) + s.spare, d = Math.hypot(x - s.x, z - s.z)
   const part = d > reach ? reach / d : 1
   s.x += (x - s.x) * part; s.z += (z - s.z) * part; s.at = now
   s.spare = Math.min(SLACK, reach - Math.min(d, reach))
   // no searching from the air: a flying player gets no cards, no heat and no claim
   s.flying = flying
-  if (flying) return { ...state(), heat: 'Land to search for cards', cards: [], near: null }
+  if (flying) { s.flewAt = now; return { ...state(), heat: 'Land to search for cards', cards: [], near: null } }
+  if (now - s.flewAt < LAND_MS) return { ...state(), heat: 'Just landed. Look around in a few seconds.', cards: [], near: null }
   const c = nearest(s), d2 = c ? dist(s, c) : Infinity
   return {
     ...state(),
@@ -66,7 +68,7 @@ function hint(s) {
 
 class Refused extends Error {}
 async function claim(s, wallet) {
-  if (s.flying) throw new Refused('Land first. You cannot claim while flying.')
+  if (s.flying || Date.now() - s.flewAt < LAND_MS) throw new Refused('Stay on the ground for a few seconds, then claim.')
   const card = cards[nearest(s) ? cards.indexOf(nearest(s)) : -1]
   if (!card || dist(s, card) >= REACH) throw new Refused('There is no card here.')
   if (Date.now() >= hunt.endsAt * 1000) throw new Refused('This hunt has ended.')
@@ -139,8 +141,11 @@ http.createServer(async (req, res) => {
       const body = JSON.parse(raw || '{}')
       if (url.pathname === '/api/session') {
         if (limited('s' + ip, 10, 60_000)) return json(429, { error: 'Too many new games. Wait a minute.' })
+        const now = Date.now()
+        for (const [k, v] of sessions) if (now - v.at > IDLE_MS) sessions.delete(k)
+        if ([...sessions.values()].filter(v => v.ip === ip).length >= PER_IP) return json(429, { error: 'Too many games from your connection. Close one, wait 30 seconds and reload.' })
         const id = randomUUID()
-        sessions.set(id, { ...SPAWN, at: Date.now(), spare: SLACK })
+        sessions.set(id, { ...SPAWN, at: now, spare: SLACK, flewAt: 0, ip })
         return json(200, { id, ...state() })
       }
       const s = sessions.get(body.id)
