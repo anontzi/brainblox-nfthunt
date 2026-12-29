@@ -16,4 +16,4 @@
 - Added the hunt client (`game/hunt.js`).
 - The hunt client now matches the one in the game repository. The hunt is not open yet.
 - Letter hunt: every card has its own letters B R A I N B L O X spread over the world, the X last. Collect them all to win the card. Unfinished sets go back after 2 days. One card per wallet. The program is unchanged.
-- Added a "My letters" panel and a test of the letter rules (`test/letters.test.mjs`).
+- Added a "My NFT box" panel and a test of the letter rules (`test/letters.test.mjs`).
