@@ -1,14 +1,15 @@
-// The hunt server: keeps the card positions private, checks each claim and sends the card.
+// The hunt server: keeps the letter positions private, tracks who holds which letter and sends the won card.
 //   GAME_DIR=/path/to/game node server/server.mjs      then open http://localhost:8406/play.html
 // It serves the game and the API from one address. Keys and positions are read from HUNT_DIR.
 import http from 'node:http'
-import { readFileSync, writeFileSync, createReadStream, statSync } from 'node:fs'
+import { readFileSync, writeFileSync, renameSync, existsSync, createReadStream, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, normalize, extname, resolve } from 'node:path'
-import { randomUUID } from 'node:crypto'
+import { randomUUID, randomInt } from 'node:crypto'
 import { PublicKey } from '@solana/web3.js'
 import { connect, loadKey, huntAddress, readHunt, readAsset, holding, send, claimCoreIx } from './chain.mjs'
-import { SPAWN } from './world.mjs'
+import { SPAWN, randomSpot } from './world.mjs'
+import { letterStore, DAILY } from './letters.mjs'
 
 const DIR = process.env.HUNT_DIR || join(homedir(), 'brainblox-hunt')
 const GAME = resolve(process.env.GAME_DIR || 'game')
@@ -39,48 +40,89 @@ function limited(key, max, ms) {
 }
 const open = () => cards.filter(c => !c.claimedBy)
 const dist = (p, c) => Math.hypot(c.x - p.x, c.z - p.z)
-const nearest = p => open().reduce((best, c) => (!best || dist(p, c) < dist(p, best) ? c : best), null)
 const state = () => ({ left: open().length, total: cards.length, endsAt: hunt.endsAt * 1000 })
+
+const piecesFile = join(DIR, `letters-${address.toBase58()}.json`)
+const pieces = existsSync(piecesFile) ? JSON.parse(readFileSync(piecesFile, 'utf8')) : []
+const letters = letterStore(pieces, cards, () => randomSpot(randomInt), () => {
+  writeFileSync(piecesFile + '.tmp', JSON.stringify(pieces), { mode: 0o600 }); renameSync(piecesFile + '.tmp', piecesFile)
+})
+letters.refresh(Date.now())
+
+const names = new Map()
+for (const c of cards) readAsset(conn, new PublicKey(c.asset)).then(a => names.set(c.asset, a?.name)).catch(() => {})
+const progress = s => letters.progress(s.wallet).map(p => ({ ...p, name: names.get(cards[p.card].asset) || `Card ${p.card + 1}` }))
+
+// the nearest letter this player may pick up
+function nearest(s) {
+  let best = null, at = Infinity
+  const now = Date.now()
+  for (const p of pieces) {
+    const d = dist(s, p)
+    if (d < at && letters.canTake(s.wallet, p, now)) { best = p; at = d }
+  }
+  return best
+}
+const piece = p => ({ id: p.id, card: cards.findIndex(c => c.asset === p.card), letter: p.letter, x: p.x, z: p.z })
 
 function move(s, x, z, flying) {
   const now = Date.now(), reach = (flying ? FLY : WALK) * Math.min(5, (now - s.at) / 1000) + s.spare, d = Math.hypot(x - s.x, z - s.z)
   const part = d > reach ? reach / d : 1
   s.x += (x - s.x) * part; s.z += (z - s.z) * part; s.at = now
   s.spare = Math.min(SLACK, reach - Math.min(d, reach))
-  // no searching from the air: a flying player gets no cards, no heat and no claim
+  letters.refresh(now)
+  const nothing = heat => ({ ...state(), heat, cards: [], near: null, progress: progress(s), won: !!s.wallet && letters.won(s.wallet) })
+  if (!s.wallet) return nothing('Set your wallet to start collecting letters.')
+  if (letters.won(s.wallet)) return nothing('You won a card. One card per wallet.')
+  // no searching from the air: a flying player gets no letters and cannot pick any up
   s.flying = flying
-  if (flying) { s.flewAt = now; return { ...state(), heat: 'Land to search for cards', cards: [], near: null } }
-  if (now - s.flewAt < LAND_MS) return { ...state(), heat: 'Just landed. Look around in a few seconds.', cards: [], near: null }
-  const c = nearest(s), d2 = c ? dist(s, c) : Infinity
-  return {
-    ...state(),
-    heat: !c ? 'All cards claimed' : d2 < REACH ? 'Right here!' : 'No hints. Look for the card.',
-    cards: open().filter(k => dist(s, k) < SEE).map(k => ({ id: cards.indexOf(k), x: k.x, z: k.z })),
-    near: c && d2 < REACH ? cards.indexOf(c) : null,
-  }
+  if (flying) { s.flewAt = now; return nothing('Land to search for letters') }
+  if (now - s.flewAt < LAND_MS) return nothing('Just landed. Look around in a few seconds.')
+  // the nearby ones first, so only those are checked against the rules
+  const seen = pieces.filter(p => dist(s, p) < SEE && letters.canTake(s.wallet, p, now))
+  const close = seen.filter(p => dist(s, p) < REACH).sort((a, b) => dist(s, a) - dist(s, b))[0]
+  const used = letters.today(s.wallet, now).size
+  return { ...state(), today: used, daily: DAILY, heat: !open().length ? 'All cards are won' : close ? 'Right here!' : used >= DAILY ? `${DAILY} cards today: only their letters show.` : 'No hints. Look for letters.', cards: seen.map(piece), near: close ? piece(close) : null, progress: progress(s), won: false }
 }
 
-// The hunt gives no distance, no direction and no warmer or colder: players have to see the card.
-function hint(s) {
-  if (!nearest(s)) return 'All cards are claimed.'
-  return 'No hints in this hunt. Walk around and look. A light and a claim button show up when you are right next to a card.'
+// The hunt gives no distance, no direction and no warmer or colder: players have to see the letters.
+function hint() {
+  if (!open().length) return 'All cards are won.'
+  return 'No hints in this hunt. Walk around and pick up letters. Collect BRAINBLOX for one card to win it. The X shows up once you have the other eight.'
 }
 
 class Refused extends Error {}
-async function claim(s, wallet) {
-  if (s.flying || Date.now() - s.flewAt < LAND_MS) throw new Refused('Stay on the ground for a few seconds, then claim.')
-  const card = cards[nearest(s) ? cards.indexOf(nearest(s)) : -1]
-  if (!card || dist(s, card) >= REACH) throw new Refused('There is no card here.')
+const { decimals } = (await conn.getTokenSupply(hunt.gateMint)).value
+
+async function checkWallet(wallet) {
+  let key
+  try { key = new PublicKey(wallet) } catch { throw new Refused('That is not a Solana address.') }
+  if (!PublicKey.isOnCurve(key.toBytes())) throw new Refused('That is a program address, not a wallet.')
+  const h = await readHunt(conn, program, address)
+  const held = await holding(conn, key, h.gateMint)
+  if (held.total < h.minHold || !held.accounts.length) {
+    const min = (Number(h.minHold) / 10 ** decimals).toLocaleString('en-US')
+    throw Object.assign(new Refused(`You need at least ${min} $BBLX to play. Buy it, then try again.`), { buy: `https://jup.ag/swap/SOL-${h.gateMint.toBase58()}` })
+  }
+  return { key, held }
+}
+
+// Pick up the letter the player is standing on. The X completes the word and sends the card.
+async function claim(s) {
+  if (!s.wallet) throw new Refused('Set your wallet first.')
+  if (s.flying || Date.now() - s.flewAt < LAND_MS) throw new Refused('Stay on the ground for a few seconds, then try again.')
   if (Date.now() >= hunt.endsAt * 1000) throw new Refused('This hunt has ended.')
-  let winner
-  try { winner = new PublicKey(wallet) } catch { throw new Refused('That is not a Solana address.') }
-  if (!PublicKey.isOnCurve(winner.toBytes())) throw new Refused('That is a program address, not a wallet.')
-  if (busy.has(card.asset)) throw new Refused('Someone is claiming this card right now.')
-  busy.add(card.asset)
+  letters.refresh(Date.now())
+  const p = nearest(s)
+  if (!p || dist(s, p) >= REACH) throw new Refused('There is no letter here for you.')
+  // the balance is checked on every pickup, so selling after joining stops the collecting
+  if (p.letter !== 'X') { await checkWallet(s.wallet); if (p.by) throw new Refused('Someone else just took that letter.'); letters.take(s.wallet, p, Date.now()); return { letter: p.letter, progress: progress(s) } }
+  const card = cards.find(c => c.asset === p.card)
+  if (busy.has(card.asset) || busy.has(s.wallet)) throw new Refused('This card is being sent right now.')
+  busy.add(card.asset); busy.add(s.wallet)
+  letters.take(s.wallet, p, Date.now())
   try {
-    const h = await readHunt(conn, program, address)
-    const held = await holding(conn, winner, h.gateMint)
-    if (held.total < h.minHold || !held.accounts.length) throw new Refused('This wallet does not hold enough $BBLX.')
+    const { key: winner, held } = await checkWallet(s.wallet)
     const asset = new PublicKey(card.asset), info = await readAsset(conn, asset)
     if (!info.owner.equals(address)) throw new Refused('This card is no longer in the hunt.')
     let signature
@@ -92,9 +134,13 @@ async function claim(s, wallet) {
       if (!after.owner.equals(winner)) throw e
     }
     card.claimedBy = winner.toBase58(); card.signature = signature; save(card)
-    console.log(new Date().toISOString(), 'claimed', card.asset, 'by', card.claimedBy, signature || '')
-    return { signature }
-  } finally { busy.delete(card.asset) }
+    console.log(new Date().toISOString(), 'won', card.asset, 'by', card.claimedBy, signature || '')
+    letters.refresh(Date.now())
+    return { letter: 'X', won: true, signature, progress: progress(s) }
+  } catch (e) {
+    letters.release(p)   // the X goes back, the other eight letters stay
+    throw e
+  } finally { busy.delete(card.asset); busy.delete(s.wallet) }
 }
 
 // The picture of each card comes from its NFT metadata. The server fetches it and hands it to the game,
@@ -155,10 +201,16 @@ http.createServer(async (req, res) => {
         if (![body.x, body.z].every(Number.isFinite)) return json(400, { error: 'bad position' })
         return json(200, move(s, body.x, body.z, body.flying === true))
       }
-      if (url.pathname === '/api/hint') return json(200, { text: hint(s) })
+      if (url.pathname === '/api/hint') return json(200, { text: hint() })
+      if (url.pathname === '/api/wallet') {
+        if (limited('w' + ip, 6, 60_000)) return json(429, { error: 'Too many tries. Wait a minute.' })
+        await checkWallet(String(body.wallet))
+        s.wallet = String(body.wallet)
+        return json(200, { wallet: s.wallet })
+      }
       if (url.pathname === '/api/claim') {
-        if (limited('c' + ip, 6, 60_000)) return json(429, { error: 'Too many tries. Wait a minute.' })
-        return json(200, await claim(s, String(body.wallet)))
+        if (limited('c' + ip, 30, 60_000)) return json(429, { error: 'Too many tries. Wait a minute.' })
+        return json(200, await claim(s))
       }
       return json(404, { error: 'unknown' })
     }
@@ -172,9 +224,9 @@ http.createServer(async (req, res) => {
     if (!path.startsWith(GAME + '/') || path.includes('/.') || !TYPES[extname(path)] || !statSync(path).isFile()) return res.writeHead(404).end()
     res.writeHead(200, { 'content-type': TYPES[extname(path)] }); createReadStream(path).pipe(res)
   } catch (e) {
-    if (e instanceof Refused) return json(400, { error: e.message })
+    if (e instanceof Refused) return json(400, { error: e.message, buy: e.buy })
     if (e.code === 'ENOENT') return res.writeHead(404).end()
     console.error(e)
     json(500, { error: 'The server could not do that. Try again.' })
   }
-}).listen(PORT, '127.0.0.1', () => console.log(`hunt ${address.toBase58()}: ${open().length} of ${cards.length} cards hidden\nopen http://localhost:${PORT}/play.html`))
+}).listen(PORT, '127.0.0.1', () => console.log(`hunt ${address.toBase58()}: ${open().length} of ${cards.length} cards to win, ${pieces.filter(q => !q.by).length} letters on the map\nopen http://localhost:${PORT}/play.html`))

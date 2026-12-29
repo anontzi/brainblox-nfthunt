@@ -16,8 +16,8 @@ Verification status: [verify.osec.io](https://verify.osec.io/status/543WhWFNKY1G
 ## How a claim works
 
 1. The admin creates a hunt and deposits the cards to the hunt's program address (a token account for SPL cards, an ordinary transfer for Metaplex Core cards).
-2. A player finds a card in the game and pastes a wallet address. No wallet connect, no signature from the player.
-3. The hunt server confirms the find and sends the `claim` transaction, paying the fee.
+2. A player pastes a wallet address, then collects the letters B R A I N B L O X of one card in the game. No wallet connect, no signature from the player.
+3. Picking up the last letter wins the card: the hunt server sends the `claim` transaction, paying the fee.
 4. The program checks that the hunt has not ended, that the address is a wallet (not a pool or program address) and holds at least the minimum of the gate token, then moves the card to it. Otherwise the transaction fails and the card stays in the contract.
 
 ## Instructions
@@ -50,7 +50,7 @@ A Core collection or asset can carry rules that restrict or override transfers (
 
 ## Hunt server
 
-`server/` holds the server that keeps card positions private, checks claims and sends the card, and `admin.mjs`, the admin tool. Keys and positions are stored in `~/brainblox-hunt` (or `HUNT_DIR`), not in the repository. It uses mpl-core cards only.
+`server/` holds the server that keeps letter positions private, tracks who holds which letter and sends the won card, and `admin.mjs`, the admin tool. Keys and positions are stored in `~/brainblox-hunt` (or `HUNT_DIR`), not in the repository. It uses mpl-core cards only.
 
 ```
 node server/admin.mjs keys                      # program, admin and server keys
@@ -64,9 +64,25 @@ One admin key has one hunt, and its end time cannot be changed. For another hunt
 
 `game/hunt.js` is the client that draws the hunt, the same file as `hunt.js` in [anontzi/brainblox](https://github.com/anontzi/brainblox). Point `GAME_DIR` at a clone of that repository.
 
-The hunt gives no distance or direction: a player has to see a card, and its light and claim button appear only right next to it. Flying players see no cards and cannot claim. The server reads each card's picture from its NFT metadata and serves it to the game.
+### Letter rules
 
-A player's position and flying state come from their browser, so a script can fake them and search the map. The server only slows that down: a card is sent from 25 blocks away, walking is limited to 9 blocks a second, a player who was flying sees cards only after 5 seconds on the ground, and one connection gets 2 players at a time. Someone using many connections can still sweep the map faster.
+| Per card | On the map | One player can hold |
+|---|---|---|
+| B | 20 | 2 |
+| R, A, I, N, L, O | 10 each | 1 each |
+| X | 1 | 1 |
+
+- A letter someone holds is off the map until the card is won or the letter goes back.
+- The X is shown only to a player who has the other eight letters of that card.
+- A set that is not finished 2 days after its first letter goes back to the map, at new places.
+- A wallet can collect letters for at most 3 different cards in 24 hours.
+- One card per wallet. The wallet must hold the minimum $BBLX to play; it is checked when you join and on every pickup. Without it the hunt asks you to buy first.
+- The wallet is pasted, not signed: letters and cards always go to that address.
+- There are no hints, and flying players see nothing. Who holds what is kept by the hunt server, not on chain.
+
+The server reads each card's picture from its NFT metadata and the game draws it behind the letter.
+
+A player's position and flying state come from their browser, so a script can fake them and search the map. The server only slows that down: a letter is sent from 25 blocks away, walking is limited to 9 blocks a second, a player who was flying sees letters only after 5 seconds on the ground, and one connection gets 2 players at a time. Someone using many connections can still sweep the map faster.
 
 ## Lean model
 

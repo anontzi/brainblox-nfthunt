@@ -2,6 +2,7 @@
 
 ## 29 December 2026
 
+- Letter hunt: at most 3 cards per wallet in 24 hours; a wallet without enough $BBLX cannot play.
 - First version of the escrow program: create a hunt, change the minimum holding, claim, withdraw after the end.
 - Local validator test with 14 checks. Not audited, not deployed.
 - Added Metaplex Core cards: claim and withdraw, with or without a collection. The test now has 22 checks, 8 of them for Core cards.
@@ -13,3 +14,5 @@
 - Hunt server: slower map sweeping by scripts. Cards are sent from 25 blocks instead of 70, walking has its own speed limit, there is a 5 second wait after flying and at most 2 players per connection.
 - Added the hunt client (`game/hunt.js`).
 - The hunt client now matches the one in the game repository. The hunt is not open yet.
+- Letter hunt: every card has its own letters B R A I N B L O X spread over the world, the X last. Collect them all to win the card. Unfinished sets go back after 2 days. One card per wallet. The program is unchanged.
+- Added a "My letters" panel and a test of the letter rules (`test/letters.test.mjs`).
