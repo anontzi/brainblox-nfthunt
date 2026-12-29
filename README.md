@@ -70,7 +70,9 @@ To host it, put it behind a proxy that does HTTPS and set `HOST=0.0.0.0`, `PUBLI
 
 **Human check.** Make a free Turnstile widget at Cloudflare (dash.cloudflare.com, Turnstile), add the hunt's domain to it, and start the server with `TURNSTILE_SITE_KEY=<site key> TURNSTILE_SECRET=<secret key>`. Players then pass it before letters show, and again every 10 minutes. Without the two keys the check is off. Keep the secret key on the server only.
 
-**With Docker.** The `Dockerfile` builds the server and the game into one image. Keep `/data` on a volume that survives restarts: winners and letters are recorded there. Set `PROGRAM`, `ADMIN`, `PUBLIC_HOST`, `IP_HEADER`, and the two secrets `HUNT_SERVER_KEY` and `HUNT_CARDS` (the contents of `server.json` and `cards.json`). The two secrets are written to `/data` on the first start only, so to change the cards later, remove `/data/cards.json` before restarting.
+**Game on another site.** On `brainblox.world` the game calls `https://hunt.brainblox.world/api/`, so players stay on one address and keep the same saved keys and items.
+
+**With Docker.** The `Dockerfile` builds the server and the game into one image. Keep `/data` on a volume that survives restarts: winners and letters are recorded there. Set `PROGRAM`, `ADMIN`, `PUBLIC_HOST`, `IP_HEADER`, `GAME_ORIGIN` (the site the game is on, such as `https://brainblox.world`), and the two secrets `HUNT_SERVER_KEY` and `HUNT_CARDS` (the contents of `server.json` and `cards.json`). The two secrets are written to `/data` on the first start only, so to change the cards later, remove `/data/cards.json` before restarting.
 
 One admin key has one hunt, and its end time cannot be changed. For another hunt, use a new admin key. Restart the server after depositing cards.
 

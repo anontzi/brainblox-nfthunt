@@ -10,7 +10,7 @@ import { PublicKey } from '@solana/web3.js'
 import { connect, loadKey, huntAddress, readHunt, readAsset, holding, send, claimCoreIx } from './chain.mjs'
 import { SPAWN, randomSpot } from './world.mjs'
 import { letterStore, DAILY } from './letters.mjs'
-import { clientIp, allowedHost } from './net.mjs'
+import { clientIp, allowedHost, corsHeaders } from './net.mjs'
 import { turnstile, PASS_MS } from './captcha.mjs'
 import { others, look } from './players.mjs'
 
@@ -196,6 +196,8 @@ http.createServer(async (req, res) => {
     if (!allowedHost(req.headers.host, PORT, PUBLIC_HOST)) return res.writeHead(403).end()
     const url = new URL(req.url, 'http://x'), ip = clientIp(req, IP_HEADER)
     if (url.pathname.startsWith('/api/')) {
+      for (const [k, v] of Object.entries(corsHeaders(req.headers.origin, process.env.GAME_ORIGIN))) res.setHeader(k, v)
+      if (req.method === 'OPTIONS') return res.writeHead(204).end()
       if (req.method !== 'POST' || !String(req.headers['content-type']).startsWith('application/json')) return json(405, { error: 'POST JSON only' })
       let raw = ''
       for await (const chunk of req) { raw += chunk; if (raw.length > 2000) return json(413, { error: 'too large' }) }

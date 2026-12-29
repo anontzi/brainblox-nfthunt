@@ -2,6 +2,7 @@
 
 ## 30 December 2026
 
+- Card hunt: the game on brainblox.world talks to the hunt server at hunt.brainblox.world, so keys and saved items stay on one site.
 - Docs: the README says why the hunt has a server and what you trust it with.
 - Card hunt: an optional Cloudflare Turnstile check, asked before letters show and every 10 minutes after.
 - Added: a Dockerfile to host the hunt server with the game.
