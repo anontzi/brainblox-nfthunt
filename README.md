@@ -62,6 +62,8 @@ GAME_DIR=/path/to/brainblox node server/server.mjs
 
 To host it, put it behind a proxy that does HTTPS and set `HOST=0.0.0.0`, `PUBLIC_HOST=<your domain>` and `IP_HEADER=<the header your proxy puts the player's address in, for example x-forwarded-for>`. Without `IP_HEADER` every player behind the proxy counts as one, and only two can play at once. Set `IP_HEADER` only behind a proxy that writes that header itself. `HUNT_DIR` must be on a disk that survives restarts. The hosted `HUNT_DIR` needs only `server.json` and `cards.json`: pass the program and admin addresses as `PROGRAM` and `ADMIN`, and keep `admin.json` and `program.json` off the host.
 
+**Human check.** Make a free Turnstile widget at Cloudflare (dash.cloudflare.com, Turnstile), add the hunt's domain to it, and start the server with `TURNSTILE_SITE_KEY=<site key> TURNSTILE_SECRET=<secret key>`. Players then pass it before letters show, and again every 10 minutes. Without the two keys the check is off. Keep the secret key on the server only.
+
 One admin key has one hunt, and its end time cannot be changed. For another hunt, use a new admin key. Restart the server after depositing cards.
 
 `game/hunt.js` is the client that draws the hunt, the same file as `hunt.js` in [anontzi/brainblox](https://github.com/anontzi/brainblox). Point `GAME_DIR` at a clone of that repository.
@@ -85,7 +87,7 @@ One admin key has one hunt, and its end time cannot be changed. For another hunt
 
 The server reads each card's picture from its NFT metadata and the game draws it behind the letter.
 
-A player's position and flying state come from their browser, so a script can fake them and search the map. The server only slows that down: a letter is sent from 5 blocks away, walking is limited to 9 blocks a second, a player who was flying sees letters only after 5 seconds on the ground, and one connection gets 2 players at a time. Someone using many connections can still sweep the map faster.
+A player's position and flying state come from their browser, so a script can fake them and search the map. The server only slows that down: a letter is sent from 5 blocks away, walking is limited to 9 blocks a second, a player who was flying sees letters only after 5 seconds on the ground, and one connection gets 2 players at a time. Someone using many connections can still sweep the map faster. With the human check below, a plain script sees no letters; a paid solving service or a person solving it by hand still gets through.
 
 ## Lean model
 

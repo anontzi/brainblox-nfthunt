@@ -2,6 +2,7 @@
 
 ## 30 December 2026
 
+- Card hunt: an optional Cloudflare Turnstile check, asked before letters show and every 10 minutes after.
 - Letter hunt: the X letters appear one by one at random times, none in the first 12 hours of a 3 day hunt.
 - Letter hunt: letters a player picked up are kept until the hunt ends, instead of going back to the map after 2 days.
 - Players in the Card Hunt see each other: the characters of the nearest players, up to 20 within 60 blocks. Nothing else about them is sent.

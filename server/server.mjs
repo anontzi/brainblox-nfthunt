@@ -11,6 +11,7 @@ import { connect, loadKey, huntAddress, readHunt, readAsset, holding, send, clai
 import { SPAWN, randomSpot } from './world.mjs'
 import { letterStore, DAILY } from './letters.mjs'
 import { clientIp, allowedHost } from './net.mjs'
+import { turnstile, PASS_MS } from './captcha.mjs'
 import { others, look } from './players.mjs'
 
 const DIR = process.env.HUNT_DIR || join(homedir(), 'brainblox-hunt')
@@ -19,6 +20,8 @@ const PORT = Number(process.env.PORT || 8406)
 // Hosting: HOST=0.0.0.0 to accept the proxy's connections, PUBLIC_HOST=the hunt's domain, IP_HEADER=the header
 // in which the proxy passes the player's address.
 const HOST = process.env.HOST || '127.0.0.1', PUBLIC_HOST = process.env.PUBLIC_HOST || '', IP_HEADER = process.env.IP_HEADER || ''
+const captcha = turnstile(process.env.TURNSTILE_SITE_KEY, process.env.TURNSTILE_SECRET)
+if (!captcha) console.warn('CAPTCHA is off: set TURNSTILE_SITE_KEY and TURNSTILE_SECRET to stop plain scripts.')
 const conn = connect(process.env.RPC || 'https://api.mainnet-beta.solana.com')
 // Only the addresses of the program and the admin are needed here, so a hosted server gets them as PROGRAM and ADMIN
 // and the admin's key stays on the admin's computer. server.json is the one key this server signs with.
@@ -73,6 +76,8 @@ function nearest(s) {
 }
 const piece = p => ({ id: p.id, card: cards.findIndex(c => c.asset === p.card), letter: p.letter, x: p.x, z: p.z })
 
+const human = s => !captcha || Date.now() < s.humanUntil
+
 function move(s, x, z, flying) {
   const now = Date.now(), reach = (flying ? FLY : WALK) * Math.min(5, (now - s.at) / 1000) + s.spare, d = Math.hypot(x - s.x, z - s.z)
   const part = d > reach ? reach / d : 1
@@ -82,6 +87,7 @@ function move(s, x, z, flying) {
   const nothing = heat => ({ ...state(), heat, cards: [], near: null, progress: progress(s), won: !!s.wallet && letters.won(s.wallet) })
   if (!s.wallet) return nothing('Set your wallet to start collecting letters.')
   if (letters.won(s.wallet)) return nothing('You won a card. One card per wallet.')
+  if (!human(s)) return { ...nothing('Confirm you are human to see letters'), check: true }
   // no searching from the air: a flying player gets no letters and cannot pick any up
   s.flying = flying
   if (flying) { s.flewAt = now; return nothing('Land to search for letters') }
@@ -118,6 +124,7 @@ async function checkWallet(wallet) {
 // Pick up the letter the player is standing on. The X completes the word and sends the card.
 async function claim(s) {
   if (!s.wallet) throw new Refused('Set your wallet first.')
+  if (!human(s)) throw new Refused('Confirm you are human first.')
   if (s.flying || Date.now() - s.flewAt < LAND_MS) throw new Refused('Stay on the ground for a few seconds, then try again.')
   if (Date.now() >= hunt.endsAt * 1000) throw new Refused('This hunt has ended.')
   letters.refresh()
@@ -180,7 +187,7 @@ function picture(card) {
 }
 open().forEach(picture)
 
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.css': 'text/css', '.bin': 'application/octet-stream', '.mp3': 'audio/mpeg', '.glb': 'model/gltf-binary', '.webp': 'image/webp', '.jpg': 'image/jpeg' }
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.css': 'text/css', '.bin': 'application/octet-stream', '.gguf': 'application/octet-stream', '.mp3': 'audio/mpeg', '.glb': 'model/gltf-binary', '.webp': 'image/webp', '.jpg': 'image/jpeg' }
 
 http.createServer(async (req, res) => {
   const json = (code, body) => res.writeHead(code, { 'content-type': 'application/json' }).end(JSON.stringify(body))
@@ -199,8 +206,8 @@ http.createServer(async (req, res) => {
         for (const [k, v] of sessions) if (now - v.at > IDLE_MS) sessions.delete(k)
         if ([...sessions.values()].filter(v => v.ip === ip).length >= PER_IP) return json(429, { error: 'Too many games from your connection. Close one, wait 30 seconds and reload.' })
         const id = randomUUID()
-        sessions.set(id, { ...SPAWN, y: 0, tag: ++joined, at: now, spare: SLACK, flewAt: 0, ip })
-        return json(200, { id, ...state() })
+        sessions.set(id, { ...SPAWN, y: 0, tag: ++joined, at: now, spare: SLACK, flewAt: 0, humanUntil: 0, ip })
+        return json(200, { id, captcha: captcha?.siteKey || null, ...state() })
       }
       const s = sessions.get(body.id)
       if (!s) return json(404, { error: 'Reload the game.' })
@@ -210,6 +217,12 @@ http.createServer(async (req, res) => {
         look(s, body)
         const seen = move(s, body.x, body.z, body.flying === true)
         return json(200, { ...seen, players: others(sessions, s, Date.now()) })
+      }
+      if (url.pathname === '/api/human') {
+        if (limited('h' + ip, 10, 60_000)) return json(429, { error: 'Too many tries. Wait a minute.' })
+        if (captcha && !await captcha.verify(body.token, ip)) return json(403, { error: 'That check did not pass. Try again.' })
+        s.humanUntil = Date.now() + PASS_MS
+        return json(200, { ok: true })
       }
       if (url.pathname === '/api/hint') return json(200, { text: hint() })
       if (url.pathname === '/api/wallet') {
