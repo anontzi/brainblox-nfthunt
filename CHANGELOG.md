@@ -2,6 +2,7 @@
 
 ## 30 December 2026
 
+- Docs: the README says why the hunt has a server and what you trust it with.
 - Card hunt: an optional Cloudflare Turnstile check, asked before letters show and every 10 minutes after.
 - Fixed: the hunt server now serves the Spark model file (.gguf), which the game needs for chat.
 - Letter hunt: the X letters appear one by one at random times, none in the first 12 hours of a 3 day hunt.

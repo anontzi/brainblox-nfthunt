@@ -4,6 +4,12 @@ Solana escrow program for the Brainblox Card Hunt. Card NFTs sit in the contract
 
 **Status: deployed on Solana mainnet at [`543WhWFNKY1GQunwPjfXa6g6VrZCPb1WzSbczoACVJ5E`](https://explorer.solana.com/address/543WhWFNKY1GQunwPjfXa6g6VrZCPb1WzSbczoACVJ5E), verified build from commit `cabdf87`. The Card Hunt is not open yet. Not audited, and still upgradeable.**
 
+## Why the hunt has a server
+
+The game and its AI run on your device. The Card Hunt is the one part with a referee: a server keeps the letter positions private, because a browser or a public chain would show everyone where they are. It decides who found a card and signs the claim. The Solana program still checks the end time and the minimum holding before the card moves.
+
+That means you are trusting the server for who wins. It is not serverless.
+
 ## Mainnet addresses
 
 | What | Address |
