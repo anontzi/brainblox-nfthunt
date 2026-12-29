@@ -2,6 +2,8 @@
 
 ## 30 December 2026
 
+- Letter hunt: the X letters appear one by one at random times, none in the first 12 hours of a 3 day hunt.
+- Letter hunt: letters a player picked up are kept until the hunt ends, instead of going back to the map after 2 days.
 - Players in the Card Hunt see each other: the characters of the nearest players, up to 20 within 60 blocks. Nothing else about them is sent.
 - The hunt server can run behind a hosting proxy (`HOST`, `PUBLIC_HOST`, `IP_HEADER`), so the two-games limit counts each player's own address.
 - A hosted hunt server needs only the server key: the program and admin addresses can be given as `PROGRAM` and `ADMIN`.

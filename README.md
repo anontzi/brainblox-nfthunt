@@ -74,9 +74,9 @@ One admin key has one hunt, and its end time cannot be changed. For another hunt
 | R, A, I, N, L, O | 10 each | 1 each |
 | X | 1 | 1 |
 
-- A letter someone holds is off the map until the card is won or the letter goes back.
+- A letter someone holds is off the map until the hunt ends. Letters are never taken back.
 - The X is shown only to a player who has the other eight letters of that card.
-- A set that is not finished 2 days after its first letter goes back to the map, at new places.
+- The X letters are not on the map at the start. Each card's X appears at its own random time, between 60 and 6 hours before the hunt ends, with uneven waits of about 40 minutes to 5 hours. In a 3 day hunt that means no X in the first 12 hours.
 - A wallet can collect letters for at most 3 different cards in 24 hours.
 - One card per wallet. The wallet must hold the minimum $BBLX to play; it is checked when you join and on every pickup. Without it the hunt asks you to buy first.
 - The wallet is pasted, not signed: letters and cards always go to that address.

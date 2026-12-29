@@ -54,8 +54,8 @@ const piecesFile = join(DIR, `letters-${address.toBase58()}.json`)
 const pieces = existsSync(piecesFile) ? JSON.parse(readFileSync(piecesFile, 'utf8')) : []
 const letters = letterStore(pieces, cards, () => randomSpot(randomInt), () => {
   writeFileSync(piecesFile + '.tmp', JSON.stringify(pieces), { mode: 0o600 }); renameSync(piecesFile + '.tmp', piecesFile)
-})
-letters.refresh(Date.now())
+}, { endsAt: hunt.endsAt * 1000, random: () => randomInt(2 ** 32) / 2 ** 32 })
+letters.refresh()
 
 const names = new Map()
 for (const c of cards) readAsset(conn, new PublicKey(c.asset)).then(a => names.set(c.asset, a?.name)).catch(() => {})
@@ -78,7 +78,7 @@ function move(s, x, z, flying) {
   const part = d > reach ? reach / d : 1
   s.x += (x - s.x) * part; s.z += (z - s.z) * part; s.at = now
   s.spare = Math.min(SLACK, reach - Math.min(d, reach))
-  letters.refresh(now)
+  letters.refresh()
   const nothing = heat => ({ ...state(), heat, cards: [], near: null, progress: progress(s), won: !!s.wallet && letters.won(s.wallet) })
   if (!s.wallet) return nothing('Set your wallet to start collecting letters.')
   if (letters.won(s.wallet)) return nothing('You won a card. One card per wallet.')
@@ -96,7 +96,7 @@ function move(s, x, z, flying) {
 // The hunt gives no distance, no direction and no warmer or colder: players have to see the letters.
 function hint() {
   if (!open().length) return 'All cards are won.'
-  return 'No hints in this hunt. Walk around and pick up letters. Collect BRAINBLOX for one card to win it. The X shows up once you have the other eight.'
+  return 'No hints in this hunt. Walk around and pick up letters. Collect BRAINBLOX for one card to win it. The X letters appear at random times, and you see one once you have the other eight.'
 }
 
 class Refused extends Error {}
@@ -120,7 +120,7 @@ async function claim(s) {
   if (!s.wallet) throw new Refused('Set your wallet first.')
   if (s.flying || Date.now() - s.flewAt < LAND_MS) throw new Refused('Stay on the ground for a few seconds, then try again.')
   if (Date.now() >= hunt.endsAt * 1000) throw new Refused('This hunt has ended.')
-  letters.refresh(Date.now())
+  letters.refresh()
   const p = nearest(s)
   if (!p || dist(s, p) >= REACH) throw new Refused('There is no letter here for you.')
   // the balance is checked on every pickup, so selling after joining stops the collecting
@@ -143,7 +143,7 @@ async function claim(s) {
     }
     card.claimedBy = winner.toBase58(); card.signature = signature; save(card)
     console.log(new Date().toISOString(), 'won', card.asset, 'by', card.claimedBy, signature || '')
-    letters.refresh(Date.now())
+    letters.refresh()
     return { letter: 'X', won: true, signature, progress: progress(s) }
   } catch (e) {
     letters.release(p)   // the X goes back, the other eight letters stay
