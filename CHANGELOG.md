@@ -3,6 +3,7 @@
 ## 30 December 2026
 
 - The hunt server can run behind a hosting proxy (`HOST`, `PUBLIC_HOST`, `IP_HEADER`), so the two-games limit counts each player's own address.
+- A hosted hunt server needs only the server key: the program and admin addresses can be given as `PROGRAM` and `ADMIN`.
 
 ## 29 December 2026
 

@@ -60,7 +60,7 @@ node server/admin.mjs deposit <card address>    # the card must be in the admin 
 GAME_DIR=/path/to/brainblox node server/server.mjs
 ```
 
-To host it, put it behind a proxy that does HTTPS and set `HOST=0.0.0.0`, `PUBLIC_HOST=<your domain>` and `IP_HEADER=<the header your proxy puts the player's address in, for example x-forwarded-for>`. Without `IP_HEADER` every player behind the proxy counts as one, and only two can play at once. Set `IP_HEADER` only behind a proxy that writes that header itself. `HUNT_DIR` must be on a disk that survives restarts.
+To host it, put it behind a proxy that does HTTPS and set `HOST=0.0.0.0`, `PUBLIC_HOST=<your domain>` and `IP_HEADER=<the header your proxy puts the player's address in, for example x-forwarded-for>`. Without `IP_HEADER` every player behind the proxy counts as one, and only two can play at once. Set `IP_HEADER` only behind a proxy that writes that header itself. `HUNT_DIR` must be on a disk that survives restarts. The hosted `HUNT_DIR` needs only `server.json` and `cards.json`: pass the program and admin addresses as `PROGRAM` and `ADMIN`, and keep `admin.json` and `program.json` off the host.
 
 One admin key has one hunt, and its end time cannot be changed. For another hunt, use a new admin key. Restart the server after depositing cards.
 

@@ -19,8 +19,10 @@ const PORT = Number(process.env.PORT || 8406)
 // in which the proxy passes the player's address.
 const HOST = process.env.HOST || '127.0.0.1', PUBLIC_HOST = process.env.PUBLIC_HOST || '', IP_HEADER = process.env.IP_HEADER || ''
 const conn = connect(process.env.RPC || 'https://api.mainnet-beta.solana.com')
-const program = loadKey(join(DIR, 'program.json')).publicKey
-const admin = loadKey(join(DIR, 'admin.json')).publicKey   // only the public key is used here
+// Only the addresses of the program and the admin are needed here, so a hosted server gets them as PROGRAM and ADMIN
+// and the admin's key stays on the admin's computer. server.json is the one key this server signs with.
+const address58 = (name, file) => (process.env[name] ? new PublicKey(process.env[name]) : loadKey(join(DIR, file)).publicKey)
+const program = address58('PROGRAM', 'program.json'), admin = address58('ADMIN', 'admin.json')
 const server = loadKey(join(DIR, 'server.json'))
 const address = huntAddress(program, admin)
 const cardsFile = join(DIR, 'cards.json')
