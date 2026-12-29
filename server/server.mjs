@@ -11,6 +11,7 @@ import { connect, loadKey, huntAddress, readHunt, readAsset, holding, send, clai
 import { SPAWN, randomSpot } from './world.mjs'
 import { letterStore, DAILY } from './letters.mjs'
 import { clientIp, allowedHost } from './net.mjs'
+import { others, look } from './players.mjs'
 
 const DIR = process.env.HUNT_DIR || join(homedir(), 'brainblox-hunt')
 const GAME = resolve(process.env.GAME_DIR || 'game')
@@ -39,6 +40,7 @@ if (!hunt.claimAuthority.equals(server.publicKey)) throw new Error('server.json 
 // stay on the ground for a few seconds before seeing cards, and one connection gets only a few players at a time.
 const FLY = 30, WALK = 9, SLACK = 15, SEE = 5, REACH = 2, LAND_MS = 5000, PER_IP = 2, IDLE_MS = 30_000
 const sessions = new Map(), hits = new Map(), busy = new Set()
+let joined = 0   // a number per game, the only name other players get for it
 function limited(key, max, ms) {
   const now = Date.now(), list = (hits.get(key) || []).filter(t => now - t < ms)
   list.push(now); hits.set(key, list)
@@ -197,7 +199,7 @@ http.createServer(async (req, res) => {
         for (const [k, v] of sessions) if (now - v.at > IDLE_MS) sessions.delete(k)
         if ([...sessions.values()].filter(v => v.ip === ip).length >= PER_IP) return json(429, { error: 'Too many games from your connection. Close one, wait 30 seconds and reload.' })
         const id = randomUUID()
-        sessions.set(id, { ...SPAWN, at: now, spare: SLACK, flewAt: 0, ip })
+        sessions.set(id, { ...SPAWN, y: 0, tag: ++joined, at: now, spare: SLACK, flewAt: 0, ip })
         return json(200, { id, ...state() })
       }
       const s = sessions.get(body.id)
@@ -205,7 +207,9 @@ http.createServer(async (req, res) => {
       if (url.pathname === '/api/move') {
         if (limited('m' + body.id, 12, 1000)) return json(429, { error: 'slow down' })
         if (![body.x, body.z].every(Number.isFinite)) return json(400, { error: 'bad position' })
-        return json(200, move(s, body.x, body.z, body.flying === true))
+        look(s, body)
+        const seen = move(s, body.x, body.z, body.flying === true)
+        return json(200, { ...seen, players: others(sessions, s, Date.now()) })
       }
       if (url.pathname === '/api/hint') return json(200, { text: hint() })
       if (url.pathname === '/api/wallet') {

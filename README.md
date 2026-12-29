@@ -80,6 +80,7 @@ One admin key has one hunt, and its end time cannot be changed. For another hunt
 - A wallet can collect letters for at most 3 different cards in 24 hours.
 - One card per wallet. The wallet must hold the minimum $BBLX to play; it is checked when you join and on every pickup. Without it the hunt asks you to buy first.
 - The wallet is pasted, not signed: letters and cards always go to that address.
+- Players see the characters of others nearby (up to 20 within 60 blocks), with no names, wallets or letters.
 - There are no hints, and flying players see nothing. Who holds what is kept by the hunt server, not on chain.
 
 The server reads each card's picture from its NFT metadata and the game draws it behind the letter.
