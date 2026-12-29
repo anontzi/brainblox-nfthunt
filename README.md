@@ -82,7 +82,7 @@ One admin key has one hunt, and its end time cannot be changed. For another hunt
 
 The server reads each card's picture from its NFT metadata and the game draws it behind the letter.
 
-A player's position and flying state come from their browser, so a script can fake them and search the map. The server only slows that down: a letter is sent from 25 blocks away, walking is limited to 9 blocks a second, a player who was flying sees letters only after 5 seconds on the ground, and one connection gets 2 players at a time. Someone using many connections can still sweep the map faster.
+A player's position and flying state come from their browser, so a script can fake them and search the map. The server only slows that down: a letter is sent from 5 blocks away, walking is limited to 9 blocks a second, a player who was flying sees letters only after 5 seconds on the ground, and one connection gets 2 players at a time. Someone using many connections can still sweep the map faster.
 
 ## Lean model
 

@@ -2,6 +2,7 @@
 
 ## 29 December 2026
 
+- A letter is now sent to the game from 5 blocks away instead of 25.
 - Letter hunt: at most 3 cards per wallet in 24 hours; a wallet without enough $BBLX cannot play.
 - First version of the escrow program: create a hunt, change the minimum holding, claim, withdraw after the end.
 - Local validator test with 14 checks. Not audited, not deployed.

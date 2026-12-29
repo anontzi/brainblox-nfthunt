@@ -31,7 +31,7 @@ if (!hunt.claimAuthority.equals(server.publicKey)) throw new Error('server.json 
 // A player's position and flying state are only what the browser says, so a script can search the map. These limits
 // make that slow: cards are sent only from close by, walking has a walking speed limit, a player who was flying has to
 // stay on the ground for a few seconds before seeing cards, and one connection gets only a few players at a time.
-const FLY = 30, WALK = 9, SLACK = 15, SEE = 25, REACH = 2, LAND_MS = 5000, PER_IP = 2, IDLE_MS = 30_000
+const FLY = 30, WALK = 9, SLACK = 15, SEE = 5, REACH = 2, LAND_MS = 5000, PER_IP = 2, IDLE_MS = 30_000
 const sessions = new Map(), hits = new Map(), busy = new Set()
 function limited(key, max, ms) {
   const now = Date.now(), list = (hits.get(key) || []).filter(t => now - t < ms)
