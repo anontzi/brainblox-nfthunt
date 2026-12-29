@@ -34,6 +34,7 @@ pub enum Error {
     BadTokenAccount = 4,
     NotAnNft = 5,
     HuntStillRunning = 6,
+    HuntOver = 7,
 }
 impl From<Error> for ProgramError {
     fn from(e: Error) -> Self {
@@ -222,11 +223,14 @@ fn release<'a>(
     )
 }
 
-/// The claim is signed by the hunt server, and the winner is a wallet holding enough of the gate token.
+/// The claim is signed by the hunt server before the end time, and the winner is a wallet holding enough of the gate token.
 fn check_claim(program_id: &Pubkey, authority: &AccountInfo, config: &AccountInfo, winner: &AccountInfo, gates: &[AccountInfo]) -> Result<Config, ProgramError> {
     let c = load(program_id, config)?;
     if !authority.is_signer || authority.key != &c.claim_authority {
         return Err(Error::NotClaimAuthority.into());
+    }
+    if Clock::get()?.unix_timestamp >= c.ends_at {
+        return Err(Error::HuntOver.into());
     }
     // A person's wallet is a point on the ed25519 curve. Pool and program addresses are not.
     let on_curve = solana_curve25519::edwards::validate_edwards(&solana_curve25519::edwards::PodEdwardsPoint(winner.key.to_bytes()));

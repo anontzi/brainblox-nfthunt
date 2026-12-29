@@ -7,3 +7,4 @@
 - Added Metaplex Core cards: claim and withdraw, with or without a collection. The test now has 22 checks, 8 of them for Core cards.
 - Added the hunt server and admin tool for Metaplex Core cards.
 - Added a Lean model of the escrow rules with proofs (`lean/Hunt.lean`).
+- Claims are now refused once the end time is reached. The test has 24 checks, 9 of them for Core cards.

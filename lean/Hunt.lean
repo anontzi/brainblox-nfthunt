@@ -60,7 +60,7 @@ def step (vault : Addr) (e : Env) (s : State) : Instr → Option State
       else none
   | .claim a w card gs =>
       if e.signed a = true ∧ a = s.config.claimAuthority ∧ e.isWallet w = true ∧
-          gs ≠ [] ∧ gatesOk s.config w gs ∧ s.config.minHold ≤ held gs ∧ s.owner card = vault then
+          gs ≠ [] ∧ gatesOk s.config w gs ∧ s.config.minHold ≤ held gs ∧ s.owner card = vault ∧ e.now < s.config.endsAt then
         some { s with owner := move s.owner card w }
       else none
   | .withdraw a card =>
@@ -70,17 +70,18 @@ def step (vault : Addr) (e : Env) (s : State) : Instr → Option State
 
 variable {vault : Addr} {e : Env} {s t : State}
 
-/-- A successful claim was signed by the hunt server, went to a wallet that holds at least the
+/-- A successful claim happened before the end, was signed by the hunt server, went to a wallet that holds at least the
     minimum in its own distinct accounts of the gate token, and moved a card the vault owned. -/
 theorem claim_requires {a w card : Addr} {gs : List Gate}
     (h : step vault e s (.claim a w card gs) = some t) :
     e.signed s.config.claimAuthority = true ∧ e.isWallet w = true ∧
-    gatesOk s.config w gs ∧ s.config.minHold ≤ held gs ∧ s.owner card = vault := by
+    gatesOk s.config w gs ∧ s.config.minHold ≤ held gs ∧ s.owner card = vault ∧
+    e.now < s.config.endsAt := by
   simp only [step] at h
   split at h
   · rename_i c
-    obtain ⟨h1, h2, h3, _, h5, h6, h7⟩ := c
-    exact ⟨h2 ▸ h1, h3, h5, h6, h7⟩
+    obtain ⟨h1, h2, h3, _, h5, h6, h7, h8⟩ := c
+    exact ⟨h2 ▸ h1, h3, h5, h6, h7, h8⟩
   · cases h
 
 /-- A claim gives that card to the winner and leaves every other card where it was. -/
@@ -117,11 +118,13 @@ theorem withdraw_requires {a card : Addr} (h : step vault e s (.withdraw a card)
   · cases h
 
 /-- The main rule: whatever instruction runs, a card only leaves the vault through a claim signed
-    by the hunt server to a wallet holding the minimum, or an admin withdraw after the end. -/
+    by the hunt server, before the end, to a wallet holding the minimum, or an admin withdraw after
+    the end. -/
 theorem card_leaves_vault_only {i : Instr} {card : Addr}
     (h : step vault e s i = some t) (before : s.owner card = vault) (after : t.owner card ≠ vault) :
     (∃ a w gs, i = .claim a w card gs ∧ e.signed s.config.claimAuthority = true ∧
-        e.isWallet w = true ∧ gatesOk s.config w gs ∧ s.config.minHold ≤ held gs) ∨
+        e.isWallet w = true ∧ gatesOk s.config w gs ∧ s.config.minHold ≤ held gs ∧
+        e.now < s.config.endsAt) ∨
     (∃ a, i = .withdraw a card ∧ e.signed s.config.admin = true ∧ s.config.endsAt ≤ e.now) := by
   cases i with
   | setMinHold a m =>
@@ -133,7 +136,7 @@ theorem card_leaves_vault_only {i : Instr} {card : Addr}
     by_cases hc : card = c
     · subst hc
       have r := claim_requires h
-      exact .inl ⟨a, w, gs, rfl, r.1, r.2.1, r.2.2.1, r.2.2.2.1⟩
+      exact .inl ⟨a, w, gs, rfl, r.1, r.2.1, r.2.2.1, r.2.2.2.1, r.2.2.2.2.2⟩
     · exact absurd ((claim_moves_one_card h).2 card hc ▸ before) after
   | withdraw a c =>
     by_cases hc : card = c
@@ -144,6 +147,12 @@ theorem card_leaves_vault_only {i : Instr} {card : Addr}
       split at h
       · cases h; simp [move, hc] at after; exact absurd before after
       · cases h
+
+/-- From the end time on, nothing can be claimed. -/
+theorem no_claim_after_end {a w card : Addr} {gs : List Gate} (over : s.config.endsAt ≤ e.now) :
+    step vault e s (.claim a w card gs) = none := by
+  have : ¬ e.now < s.config.endsAt := by omega
+  simp [step, this]
 
 /-- Before the end, the admin cannot take a card back. -/
 theorem no_withdraw_before_end {a card : Addr} (early : e.now < s.config.endsAt) :
@@ -181,3 +190,4 @@ end Hunt
 
 #print axioms Hunt.card_leaves_vault_only
 #print axioms Hunt.no_double_claim
+#print axioms Hunt.no_claim_after_end

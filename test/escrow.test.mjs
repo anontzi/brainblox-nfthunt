@@ -85,6 +85,7 @@ await claim(c, poor.publicKey, [poorGate]); ok('after lowering the minimum the s
 
 const d = await card()
 while (Math.floor(Date.now() / 1000) < ends + 3) await new Promise(r => setTimeout(r, 1000))
+await fails(claim(d, holder.publicKey, [holderGate]), 7); ok('no claim after the end')
 await withdraw(d)
 assert.equal((await getAccount(conn, ata(d, admin.publicKey))).amount, 1n); ok('unclaimed cards return to the admin after the end')
 
@@ -124,6 +125,7 @@ if (coreSo) {
   await fails(claimCore(x, holder.publicKey, [holderGate]), 4); ok('Core: a claimed card cannot be claimed again')
   await fails(withdrawCore(z), 6); ok('Core: no withdraw while the hunt runs')
   while (Math.floor(Date.now() / 1000) < ends2 + 3) await new Promise(r => setTimeout(r, 1000))
+  await fails(claimCore(z, holder.publicKey, [holderGate]), 7); ok('Core: no claim after the end')
   await withdrawCore(z); assert.equal(await owner(z), admin2.publicKey.toBase58()); ok('Core: unclaimed card returns to the admin after the end')
 } else console.log('Metaplex Core checks skipped: set MPL_CORE_SO')
 

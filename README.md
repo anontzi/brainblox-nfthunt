@@ -9,7 +9,7 @@ Solana escrow program for the Brainblox Card Hunt. Card NFTs sit in the contract
 1. The admin creates a hunt and deposits the cards to the hunt's program address (a token account for SPL cards, an ordinary transfer for Metaplex Core cards).
 2. A player finds a card in the game and pastes a wallet address. No wallet connect, no signature from the player.
 3. The hunt server confirms the find and sends the `claim` transaction, paying the fee.
-4. The program checks that the address is a wallet (not a pool or program address) and holds at least the minimum of the gate token, then moves the card to it. Otherwise the transaction fails and the card stays in the contract.
+4. The program checks that the hunt has not ended, that the address is a wallet (not a pool or program address) and holds at least the minimum of the gate token, then moves the card to it. Otherwise the transaction fails and the card stays in the contract.
 
 ## Instructions
 
@@ -17,9 +17,9 @@ Solana escrow program for the Brainblox Card Hunt. Card NFTs sit in the contract
 |-----|-------------|-----------------|
 | 0 | create a hunt: claim authority, gate mint, minimum holding, end time | the admin, for their own hunt |
 | 1 | change the minimum holding | admin |
-| 2 | claim a card to a wallet | claim authority (the hunt server) |
+| 2 | claim a card to a wallet, before the end time only | claim authority (the hunt server) |
 | 3 | withdraw an unclaimed card, after the end time only | admin |
-| 4 | claim a Metaplex Core card to a wallet | claim authority |
+| 4 | claim a Metaplex Core card to a wallet, before the end time only | claim authority |
 | 5 | withdraw an unclaimed Core card, after the end time only | admin |
 
 ## What you have to trust
@@ -59,14 +59,15 @@ A player's position comes from their browser. The server limits how fast it can 
 
 `lean/Hunt.lean` is a model of the on-chain rules, written by hand from `program/src/lib.rs`, with proofs checked by Lean 4.33.0 (no `sorry`):
 
-- a card only leaves the escrow through a claim signed by the hunt server to a wallet holding the minimum, or an admin withdraw after the end
+- a card only leaves the escrow through a claim signed by the hunt server, before the end, to a wallet holding the minimum, or through an admin withdraw after the end
+- nothing can be claimed once the end time is reached
 - a claim moves exactly that card, and a claimed card cannot be claimed again
 - the admin cannot withdraw before the end
 - the admin, hunt server, gate token and end time never change; only the admin can change the minimum
 
 Check it with `cd lean && lean Hunt.lean`.
 
-The proofs cover the model, not the compiled program, the token programs or Metaplex Core. They do not cover `init`, or delegates on a card or its collection that can move it without this program. The model, like the program, does not stop claims after the end time, and the admin can lower the minimum at any time.
+The proofs cover the model, not the compiled program, the token programs or Metaplex Core. They do not cover `init`, or delegates on a card or its collection that can move it without this program. The admin can still change the minimum at any time.
 
 ## Build and test
 
