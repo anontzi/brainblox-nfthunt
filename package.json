@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node test/net.test.mjs && node test/players.test.mjs && node test/letters.test.mjs && node test/captcha.test.mjs && node test/escrow.test.mjs"
+    "test": "node test/net.test.mjs && node test/players.test.mjs && node test/letters.test.mjs && node test/captcha.test.mjs && node test/seed.test.mjs && node test/escrow.test.mjs"
   },
   "dependencies": {
     "@solana/spl-token": "^0.4.9",
