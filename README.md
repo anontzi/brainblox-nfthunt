@@ -2,7 +2,7 @@
 
 Solana escrow program for the Brainblox Card Hunt. Card NFTs sit in the contract and go to winners holding $BBLX.
 
-**Status: deployed on Solana mainnet at [`543WhWFNKY1GQunwPjfXa6g6VrZCPb1WzSbczoACVJ5E`](https://explorer.solana.com/address/543WhWFNKY1GQunwPjfXa6g6VrZCPb1WzSbczoACVJ5E), verified build from commit `cabdf87`. The Card Hunt is not open yet. Not audited, and still upgradeable.**
+**Status: deployed on Solana mainnet at [`543WhWFNKY1GQunwPjfXa6g6VrZCPb1WzSbczoACVJ5E`](https://explorer.solana.com/address/543WhWFNKY1GQunwPjfXa6g6VrZCPb1WzSbczoACVJ5E), verified build from commit `cabdf87`. The first Card Hunt is live until 2 January 2027, 13:26 UTC: 20 cards, hold 1.5M $BBLX, play at [brainblox.world/play](https://brainblox.world/play.html). Not audited, and still upgradeable.**
 
 ## Why the hunt has a server
 

@@ -243,7 +243,8 @@ http.createServer(async (req, res) => {
     if (art) {
       const p = cards[art[1]] && await picture(cards[art[1]])
       if (!p) return res.writeHead(404).end()
-      return res.writeHead(200, { 'content-type': p.type }).end(p.body)
+      // the pictures are public, and the game on brainblox.world draws them in its 3D world
+      return res.writeHead(200, { 'content-type': p.type, 'access-control-allow-origin': '*' }).end(p.body)
     }
     const path = join(GAME, normalize(decodeURIComponent(url.pathname === '/' ? '/play.html' : url.pathname)))
     if (!path.startsWith(GAME + '/') || path.includes('/.') || !TYPES[extname(path)] || !statSync(path).isFile()) return res.writeHead(404).end()
